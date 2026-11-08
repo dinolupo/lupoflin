@@ -52,10 +52,26 @@ export function trackLabels(tracks = [], kind = 'audio') {
   })
 }
 
-// Position of a Jellyfin audio stream among the file's audio tracks, as the <video> element lists them.
-// -1 when the element does not list the same number of tracks (then the mapping cannot be trusted).
-export function audioTrackPosition(streams = [], audioIndex, nativeCount) {
+// Position in the <video> element's audioTracks of a Jellyfin audio stream. Matched by language, because the
+// element may list the tracks in another order than the file (webOS puts the default track first); among tracks
+// of the same language, by their order. By file order only when the languages are missing.
+// -1 when the element does not list the same tracks (then the mapping cannot be trusted).
+export function audioTrackPosition(streams = [], audioIndex, nativeTracks) {
   const audio = streams.filter(s => s.type === 'Audio')
-  if (!nativeCount || nativeCount !== audio.length) return -1
-  return audio.findIndex(s => s.index === audioIndex)
+  const native = Array.from(nativeTracks || [])
+  const pos = audio.findIndex(s => s.index === audioIndex)
+  if (pos < 0 || !native.length || native.length !== audio.length) return -1
+  const lang = audio[pos].language
+  if (!lang || native.some(t => !t.language)) return pos
+  const inFile = audio.filter(s => sameLanguage(s.language, lang))
+  const inElement = native.map((t, i) => i).filter(i => sameLanguage(native[i].language, lang))
+  return inElement.length === inFile.length ? inElement[inFile.indexOf(audio[pos])] : -1
+}
+
+// 'ita' and 'it', 'ger' and 'de' are the same language.
+function sameLanguage(a, b) {
+  const x = String(a || '').trim().toLowerCase()
+  const y = String(b || '').trim().toLowerCase()
+  if (!x || !y) return false
+  return x === y || (!!NAMES[x] && NAMES[x] === NAMES[y]) || x.startsWith(y) || y.startsWith(x)
 }

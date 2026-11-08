@@ -216,8 +216,9 @@ export default class PlayerView extends Lightning.Component {
         probe.data('tracks', { audio: this._audioIndex, subtitle: this._subtitleIndex })
       }
       // The first request does not say which track the user wants: when it differs from the file's default, ask again.
-      if (needsAudioRequest(info.source, this._audioIndex) && info.source.directPlay && canSwitchInFile()) {
-        this._pendingAudio = this._audioIndex // switched on loadedmetadata, when the element lists its tracks
+      // Direct play: always enable the chosen track on loadedmetadata, the element may not start on the file default.
+      if (typeof this._audioIndex === 'number' && info.source.directPlay && canSwitchInFile()) {
+        this._pendingAudio = this._audioIndex
       } else if (needsAudioRequest(info.source, this._audioIndex)) {
         info = await this.client.playbackInfo(this.session.userId, this.itemId, {
           profile,
@@ -404,7 +405,7 @@ export default class PlayerView extends Lightning.Component {
   }
 
   async $selectAudio(audioIndex) {
-    if (this._audioIndex === audioIndex) return
+    if (this._audioIndex === audioIndex) { this._switchAudioInFile(audioIndex); return } // re-sync, never reopen
     this._audioIndex = audioIndex
     probe.data('tracks', { audio: this._audioIndex, subtitle: this._subtitleIndex })
     if (this._switchAudioInFile(audioIndex)) return
@@ -415,7 +416,7 @@ export default class PlayerView extends Lightning.Component {
   // (what the Jellyfin web client does on webOS). False when the element cannot do it.
   _switchAudioInFile(audioIndex) {
     const tracks = this._source && this._source.directPlay ? nativeAudioTracks() : null
-    const pos = tracks ? audioTrackPosition(this._source.streams, audioIndex, tracks.length) : -1
+    const pos = tracks ? audioTrackPosition(this._source.streams, audioIndex, tracks) : -1
     probe.data('audioSwitch', { method: pos >= 0 ? 'file' : 'server', native: tracks ? tracks.length : 0 })
     if (pos < 0) return false
     for (let i = 0; i < tracks.length; i++) tracks[i].enabled = i === pos
@@ -722,7 +723,7 @@ export default class PlayerView extends Lightning.Component {
     if (typeof this._pendingAudio === 'number') {
       const idx = this._pendingAudio
       this._pendingAudio = null
-      if (!this._switchAudioInFile(idx)) this._reopenWithAudio()
+      if (!this._switchAudioInFile(idx) && needsAudioRequest(this._source, idx)) this._reopenWithAudio()
     }
     this._onCanPlay()
     this._updateOsd()

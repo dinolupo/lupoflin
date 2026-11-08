@@ -2,7 +2,7 @@
 // Every endpoint here is checked against ref/jellyfin-openapi.json (server 12.3.0): see docs/ref/jellyfin-api.md.
 // Tested by test/jellyfin.test.mjs (L0) and scripts/api-smoke.mjs (L1).
 
-export const CLIENT = { name: 'LupoFlin', version: '0.1.1' }
+export const CLIENT = { name: 'LupoFlin', version: '0.1.2' }
 
 export class JellyfinError extends Error {
   constructor(message, status) {
@@ -131,6 +131,15 @@ export const urls = {
     `${base}/Items/${itemId}/Similar${query({
       userId,
       limit,
+      fields: 'PrimaryImageAspectRatio',
+    })}`,
+  // Films of a collection (BoxSet), in release order.
+  collectionItems: (base, userId, collectionId) =>
+    `${base}/Items${query({
+      userId,
+      parentId: collectionId,
+      sortBy: 'ProductionYear,SortName',
+      sortOrder: 'Ascending',
       fields: 'PrimaryImageAspectRatio',
     })}`,
   subtitles: (base, itemId, mediaSourceId, index, format = 'vtt') =>
@@ -540,6 +549,8 @@ export function createClient({ server, deviceId, token = null, fetchFn = globalT
       ((await request(urls.favorites(base, userId, limit))).Items || []).map(mapItem),
     similar: async (itemId, userId, limit = 12) =>
       ((await request(urls.similar(base, itemId, userId, limit))).Items || []).map(mapItem),
+    collectionItems: async (userId, collectionId) =>
+      ((await request(urls.collectionItems(base, userId, collectionId))).Items || []).map(mapItem),
     subtitles: async (itemId, mediaSourceId, index, format = 'vtt') => {
       const url = urls.subtitles(base, itemId, mediaSourceId, index, format)
       const res = await fetchFn(url, {

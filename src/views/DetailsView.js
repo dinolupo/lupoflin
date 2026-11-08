@@ -12,7 +12,7 @@ const EPISODES_Y = 736
 const SIMILAR_FILM_Y = 260
 const SIMILAR_SERIES_Y = 1140
 
-// Netflix-style details page for titles (films and series).
+// Netflix-style details page for titles (films, series and collections).
 // Props: client, session, itemId.
 // Calls on the ancestors: $back().
 export default class DetailsView extends Lightning.Component {
@@ -108,7 +108,11 @@ export default class DetailsView extends Lightning.Component {
         await this._loadSeasons()
       }
 
-      await this._loadSimilar()
+      if (this._isCollection()) {
+        await this._loadCollection()
+      } else {
+        await this._loadSimilar()
+      }
 
       if (this._restoreState) {
         const restore = this._restoreState
@@ -183,7 +187,7 @@ export default class DetailsView extends Lightning.Component {
     const favLabel = this._isFavorite ? '✓ Nella mia lista' : '+ La mia lista'
     const playedLabel = this._isPlayed ? 'Visto' : 'Segna come visto'
 
-    if (resumeTicks > 0) {
+    if (resumeTicks > 0 && !this._isCollection()) {
       this._hasResume = true
       this._resumeTicks = resumeTicks
       this._buttonIndex = 0
@@ -216,7 +220,8 @@ export default class DetailsView extends Lightning.Component {
     } else {
       this._hasResume = false
       this._buttonIndex = 0
-      this.tag('Body.PlayButton').visible = true
+      // A collection is not playable: its films are in the row below.
+      this.tag('Body.PlayButton').visible = !this._isCollection()
       if (this.tag('Body.ResumeButton')) this.tag('Body.ResumeButton').visible = false
       if (this.tag('Body.RestartButton')) this.tag('Body.RestartButton').visible = false
       this.tag('Body').patch({
@@ -285,11 +290,38 @@ export default class DetailsView extends Lightning.Component {
         { tag: 'Body.PlayedButton', label: playedLabel, action: 'played' },
       ]
     }
+    if (this._isCollection()) {
+      return [
+        { tag: 'Body.FavoriteButton', label: favLabel, action: 'favorite' },
+        { tag: 'Body.PlayedButton', label: playedLabel, action: 'played' },
+      ]
+    }
     return [
       { tag: 'Body.PlayButton', label: 'Riproduci', action: 'play' },
       { tag: 'Body.FavoriteButton', label: favLabel, action: 'favorite' },
       { tag: 'Body.PlayedButton', label: playedLabel, action: 'played' },
     ]
+  }
+
+  _isCollection() {
+    return !!this._details && this._details.type === 'BoxSet'
+  }
+
+  // The films of a collection use the same row (and navigation) as "Altri titoli simili" for a film.
+  async _loadCollection() {
+    const { client, session } = this
+    try {
+      const items = await client.collectionItems(session.userId, this._details.id)
+      if (!this.attached) return
+      this._similar = items
+      probe.data('collection', items.length)
+      if (items.length > 0) {
+        this._populateSimilar(items, 'Film della collezione')
+      }
+    } catch (e) {
+      probe.error('collection', e)
+      probe.data('collection', 0)
+    }
   }
 
   async _loadSeasons() {
@@ -369,7 +401,7 @@ export default class DetailsView extends Lightning.Component {
     }
   }
 
-  _populateSimilar(items) {
+  _populateSimilar(items, title = 'Altri titoli simili') {
     if (!items || !items.length) return
     const { client } = this
     const poster = layout.poster
@@ -379,7 +411,7 @@ export default class DetailsView extends Lightning.Component {
       Similar: {
         type: Row,
         y,
-        title: 'Altri titoli simili',
+        title,
         tile: poster,
         showLabels: false,
         entries: items.map(item => ({

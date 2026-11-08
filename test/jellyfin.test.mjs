@@ -725,6 +725,22 @@ test('similar URLs and client methods', async () => {
   assert.equal(res[0].name, 'Similar Item')
 })
 
+test('collection items URL and client method', async () => {
+  assert.equal(
+    urls.collectionItems(BASE, 'u1', 'box1'),
+    `${BASE}/Items?userId=u1&parentId=box1&sortBy=ProductionYear%2CSortName&sortOrder=Ascending&fields=PrimaryImageAspectRatio`
+  )
+
+  const fetchFn = fakeFetch({
+    'GET /Items': [200, { Items: [{ Id: 'm1', Name: 'Alien', Type: 'Movie', ProductionYear: 1979 }] }],
+  })
+  const client = createClient({ server: BASE, deviceId: 'dev1', token: 'tok1', fetchFn })
+  const res = await client.collectionItems('u1', 'box1')
+  assert.equal(res.length, 1)
+  assert.equal(res[0].id, 'm1')
+  assert.equal(res[0].type, 'Movie')
+})
+
 test('subtitles URLs and client method', async () => {
   assert.equal(
     urls.subtitles(BASE, 'item1', 'ms1', 2, 'vtt'),
