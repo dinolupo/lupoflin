@@ -2,6 +2,7 @@ import { Img, Lightning } from '@lightningjs/sdk'
 import Button from '../components/Button.js'
 import Row from '../components/Row.js'
 import { probe } from '../lib/probe.js'
+import { filmInfo } from '../lib/filmInfo.js'
 import { formatTime, layoutButtonPositions, ticksToSeconds } from '../lib/playback.js'
 import { colors, font, layout } from '../theme.js'
 
@@ -11,6 +12,9 @@ const SEASONS_Y = 260
 const EPISODES_Y = 736
 const SIMILAR_FILM_Y = 260
 const SIMILAR_SERIES_Y = 1140
+const INFO_Y = 790
+const INFO_W = 1100
+const TITLE_SHADOW = { shadow: true, shadowColor: 0xcc000000, shadowOffsetX: 2, shadowOffsetY: 2, shadowBlur: 8 }
 
 // Netflix-style details page for titles (films, series and collections).
 // Props: client, session, itemId.
@@ -33,7 +37,8 @@ export default class DetailsView extends Lightning.Component {
       Title: {
         x: layout.sideMargin,
         y: 80,
-        text: { text: '', fontFace: font, fontSize: 64, textColor: colors.text, wordWrapWidth: 1000, maxLines: 2, textOverflow: 'ellipsis' },
+        // One line across the screen: a long title used to wrap at 1000 px and run into the Meta line.
+        text: { text: '', fontFace: font, fontSize: 64, textColor: colors.text, wordWrapWidth: 1920 - 2 * layout.sideMargin, maxLines: 1, textOverflow: 'ellipsis', ...TITLE_SHADOW },
       },
       TitleLogo: {
         x: layout.sideMargin,
@@ -60,6 +65,16 @@ export default class DetailsView extends Lightning.Component {
           y: 160,
           label: 'Riproduci',
         },
+      },
+      // Info on the focused film of the "similar" / collection row, under the row.
+      Info: {
+        x: layout.sideMargin,
+        y: INFO_Y,
+        visible: false,
+        Name: { text: { text: '', fontFace: font, fontSize: 40, textColor: colors.text, wordWrapWidth: INFO_W, maxLines: 1, textOverflow: 'ellipsis', ...TITLE_SHADOW } },
+        Meta: { y: 56, text: { text: '', fontFace: font, fontSize: 26, textColor: colors.textDim, wordWrapWidth: INFO_W, maxLines: 1, textOverflow: 'ellipsis', ...TITLE_SHADOW } },
+        Overview: { y: 100, text: { text: '', fontFace: font, fontSize: 26, lineHeight: 34, textColor: colors.text, wordWrapWidth: INFO_W, maxLines: 3, textOverflow: 'ellipsis', ...TITLE_SHADOW } },
+        Cast: { y: 218, text: { text: '', fontFace: font, fontSize: 24, textColor: colors.textDim, wordWrapWidth: INFO_W, maxLines: 1, textOverflow: 'ellipsis', ...TITLE_SHADOW } },
       },
       Status: { x: 960, y: 540, mountX: 0.5, text: { text: 'Caricamento…', fontFace: font, fontSize: 32, textColor: colors.textDim } },
     }
@@ -315,6 +330,8 @@ export default class DetailsView extends Lightning.Component {
       if (!this.attached) return
       this._similar = items
       probe.data('collection', items.length)
+      const meta = this.tag('Meta').text.text
+      this.tag('Meta').text.text = [`${items.length} film`, meta].filter(Boolean).join(' · ')
       if (items.length > 0) {
         this._populateSimilar(items, 'Film della collezione')
       }
@@ -510,7 +527,29 @@ export default class DetailsView extends Lightning.Component {
         probe.focus({ section: 'similar', index: row ? row.index : 0, label: focused ? focused.label : '' })
       }
     }
+    this._showInfo()
     this._refocus()
+  }
+
+  // Shows the info panel while the "similar" / collection row has the focus, for its focused film.
+  _showInfo() {
+    const row = this.tag('Body.Similar')
+    const onRow = !!row && this._getFocused() === row
+    const info = this.tag('Info')
+    const film = onRow ? this._similar[row.index] : null
+    info.visible = !!film
+    if (!film) {
+      probe.data('info', null)
+      return
+    }
+    const text = filmInfo(film)
+    info.patch({
+      Name: { text: { text: text.title } },
+      Meta: { text: { text: text.meta } },
+      Overview: { text: { text: text.overview } },
+      Cast: { y: text.overview ? 218 : 100, text: { text: text.cast } },
+    })
+    probe.data('info', text)
   }
 
   _setButtonsAlpha(alpha) {
@@ -635,6 +674,7 @@ export default class DetailsView extends Lightning.Component {
       const bottom = top + row.rowHeight
       probe.data('focusRect', { top, bottom })
       probe.focus({ section: 'similar', index: row.index, label: entry.label })
+      this._showInfo()
     }
   }
 

@@ -706,7 +706,7 @@ test('favorite and played URLs and client methods', async () => {
 test('similar URLs and client methods', async () => {
   assert.equal(
     urls.similar(BASE, 'item1', 'u1', 12),
-    `${BASE}/Items/item1/Similar?userId=u1&limit=12&fields=PrimaryImageAspectRatio`
+    `${BASE}/Items/item1/Similar?userId=u1&limit=12&fields=PrimaryImageAspectRatio%2COverview%2CGenres%2CPeople`
   )
 
   const fetchFn = fakeFetch({
@@ -728,17 +728,26 @@ test('similar URLs and client methods', async () => {
 test('collection items URL and client method', async () => {
   assert.equal(
     urls.collectionItems(BASE, 'u1', 'box1'),
-    `${BASE}/Items?userId=u1&parentId=box1&sortBy=ProductionYear%2CSortName&sortOrder=Ascending&fields=PrimaryImageAspectRatio`
+    `${BASE}/Items?userId=u1&parentId=box1&sortBy=ProductionYear%2CSortName&sortOrder=Ascending&fields=PrimaryImageAspectRatio%2COverview%2CGenres%2CPeople`
   )
 
   const fetchFn = fakeFetch({
-    'GET /Items': [200, { Items: [{ Id: 'm1', Name: 'Alien', Type: 'Movie', ProductionYear: 1979 }] }],
+    'GET /Items': [200, { Items: [{
+      Id: 'm1', Name: 'Alien', Type: 'Movie', ProductionYear: 1979, RunTimeTicks: 69492800000,
+      OfficialRating: 'IT-T', CommunityRating: 8.174, Genres: ['Horror'],
+      People: [{ Name: 'Ridley Scott', Type: 'Director' }, { Name: 'Tom Skerritt', Type: 'Actor' }],
+    }] }],
   })
   const client = createClient({ server: BASE, deviceId: 'dev1', token: 'tok1', fetchFn })
   const res = await client.collectionItems('u1', 'box1')
   assert.equal(res.length, 1)
   assert.equal(res[0].id, 'm1')
   assert.equal(res[0].type, 'Movie')
+  assert.equal(res[0].minutes, 116)
+  assert.equal(res[0].rating, 'IT-T')
+  assert.equal(res[0].communityRating, 8.2)
+  assert.deepEqual(res[0].genres, ['Horror'])
+  assert.deepEqual(res[0].cast, ['Tom Skerritt'])
 })
 
 test('subtitles URLs and client method', async () => {

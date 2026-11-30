@@ -202,6 +202,7 @@ export default class App extends Lightning.Component {
       itemId,
       startTicks,
       episodesWithoutKeys: options.episodesWithoutKeys || 0,
+      subtitleChoice: options.subtitleChoice || null,
     }
     if (options.replace) this._show(PlayerView, props, 'player')
     else this._push(PlayerView, props, 'player')

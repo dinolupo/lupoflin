@@ -15,6 +15,15 @@ test('deviceProfile(webos) enables hardware decoders for modern codecs', () => {
   assert.ok(dp.VideoCodec.includes('h264'))
   assert.ok(dp.AudioCodec.includes('ac3'))
   assert.ok(dp.AudioCodec.includes('aac'))
+  assert.ok(dp.AudioCodec.split(',').includes('dts'))
+
+  // DTS-HD tracks are still transcoded: the TV decodes only the DTS core.
+  const dts = profile.CodecProfiles.find(c => c.Codec === 'dts')
+  assert.equal(dts.Type, 'VideoAudio')
+  assert.deepEqual(
+    dts.Conditions.map(c => [c.Condition, c.Property, c.Value]),
+    [['NotEquals', 'AudioProfile', 'DTS-HD MA'], ['NotEquals', 'AudioProfile', 'DTS-HD HRA']],
+  )
 
   assert.equal(profile.TranscodingProfiles.length, 1)
   const tp = profile.TranscodingProfiles[0]
@@ -34,6 +43,7 @@ test('deviceProfile(browser) limits direct play to mp4, h264, aac', () => {
   assert.equal(dp.Type, 'Video')
   assert.equal(dp.VideoCodec, 'h264')
   assert.equal(dp.AudioCodec, 'aac')
+  assert.deepEqual(profile.CodecProfiles, [])
 
   const tp = profile.TranscodingProfiles[0]
   assert.deepEqual(tp, { Container: 'ts', Type: 'Video', Protocol: 'hls', VideoCodec: 'h264', AudioCodec: 'aac' })

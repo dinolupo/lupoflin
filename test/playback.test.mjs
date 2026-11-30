@@ -336,3 +336,29 @@ test('player error helpers: isPlaybackErrorIgnored and playerErrorMessage', () =
 
 
 
+
+test('subtitle choice is carried to the next episode by language', async () => {
+  const { subtitleChoice, carrySubtitle } = await import('../src/lib/playback.js')
+  const ep1 = [
+    { index: 1, type: 'Audio', language: 'ita' },
+    { index: 2, type: 'Subtitle', codec: 'subrip', language: 'ita', displayTitle: 'Italiano' },
+    { index: 3, type: 'Subtitle', codec: 'subrip', language: 'eng', displayTitle: 'English' },
+    { index: 4, type: 'Subtitle', codec: 'subrip', language: 'eng', isForced: true, displayTitle: 'English Forced' },
+  ]
+  const ep2 = [
+    { index: 1, type: 'Audio', language: 'ita' },
+    { index: 2, type: 'Audio', language: 'eng' },
+    { index: 5, type: 'Subtitle', codec: 'subrip', language: 'eng', isForced: true, displayTitle: 'English Forced' },
+    { index: 6, type: 'Subtitle', codec: 'subrip', language: 'ita', displayTitle: 'Italiano' },
+    { index: 7, type: 'Subtitle', codec: 'subrip', language: 'eng', displayTitle: 'English' },
+  ]
+  assert.equal(carrySubtitle(subtitleChoice(ep1, 3), ep2), 7)
+  assert.equal(carrySubtitle(subtitleChoice(ep1, 4), ep2), 5)
+  assert.equal(carrySubtitle(subtitleChoice(ep1, null), ep2), null)
+  assert.deepEqual(subtitleChoice(ep1, null), { off: true })
+  // No English in the next file, or no previous choice: keep the default.
+  assert.equal(carrySubtitle(subtitleChoice(ep1, 3), ep2.filter(s => s.language !== 'eng')), undefined)
+  assert.equal(carrySubtitle(null, ep2), undefined)
+  // Image subtitles are never chosen.
+  assert.equal(carrySubtitle({ language: 'eng', forced: false }, [{ index: 9, type: 'Subtitle', codec: 'pgssub', language: 'eng' }]), undefined)
+})

@@ -27,6 +27,7 @@ Version="0.1.0"` plus `, Token="<token>"` once logged in (security scheme `Custo
 | GET `/Items/{itemId}/Images/{imageType}` | `tag, maxWidth, maxHeight, quality` | JPEG | `imageUrl` |
 | GET `/UserImage` | `userId, tag` | image | `userImageUrl` |
 | POST `/Items/{itemId}/PlaybackInfo` | `userId`, body `PlaybackInfoDto` | `PlaySessionId`, `MediaSources[]` | `playbackInfo` |
+| (inside `PlaybackInfoDto.DeviceProfile`) | - | `CodecProfiles[]`: `{ Type: 'Video'\|'VideoAudio'\|'Audio', Codec, Conditions: [{ Condition, Property, Value, IsRequired }] }`; `Condition` in `Equals, NotEquals, LessThanEqual, GreaterThanEqual, EqualsAny`; `Property` e.g. `AudioProfile` (values seen: `DTS`, `DTS-HD MA`). A failed condition makes `TranscodeReasons` include `AudioProfileNotSupported` (checked 29/11/2026) | fix |
 | GET `/Videos/{itemId}/stream` | `static, mediaSourceId, playSessionId, deviceId, ApiKey` | stream (206 with `Range`) | `streamUrl` |
 | POST `/Sessions/Playing` | body `PlaybackStartInfo` | 204 | `reportStart` |
 | POST `/Sessions/Playing/Progress` | body `PlaybackProgressInfo` | 204 | `reportProgress` |
@@ -52,6 +53,11 @@ Libraries: Bambini (movies, 30), Collections (boxsets, 24), Film (movies, 107), 
 so minutes = ticks / 600000000), `Genres`, `OfficialRating`, `CommunityRating`, `Taglines`, `BackdropImageTags`,
 `ParentBackdropImageTags` + `ParentBackdropItemId` (episodes/seasons borrow the series backdrop), `SeriesId`,
 `IndexNumber`, `ParentIndexNumber`, `UserData`. Backdrop image: `/Items/{id}/Images/Backdrop?tag=...&maxWidth=1920`.
+
+Rows of films with an info panel (`similar`, `collectionItems`, checked 08/11/2026): `fields=PrimaryImageAspectRatio,
+Overview,Genres,People` (all in `ItemFields`). `RunTimeTicks`, `OfficialRating`, `CommunityRating` come without
+asking. `People[]` is `BaseItemPerson`: `Name, Id, Role, Type` (`Actor`, `Director`, ...), ~6 KB per film.
+Films of a collection: GET `/Items?userId&parentId=<BoxSet id>&sortBy=ProductionYear,SortName` (`ItemSortBy`).
 
 ## Verified for Stage 5a (24/10/2026)
 | Method + path | Params | Response |

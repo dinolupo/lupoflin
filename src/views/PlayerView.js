@@ -20,8 +20,10 @@ import {
   mapSegment,
   nextAction,
   playerErrorMessage,
+  carrySubtitle,
   segmentLabel,
   selectDefaultTracks,
+  subtitleChoice,
 } from '../lib/playback.js'
 import {
   applyVideoLayerZIndex,
@@ -213,6 +215,9 @@ export default class PlayerView extends Lightning.Component {
         })
         this._audioIndex = defTracks.audio
         this._subtitleIndex = defTracks.subtitle
+        // The subtitles chosen in the previous episode win over the default (e.g. English instead of Italian).
+        const carried = carrySubtitle(this.subtitleChoice, info.source.streams || [])
+        if (carried !== undefined) this._subtitleIndex = carried
         probe.data('tracks', { audio: this._audioIndex, subtitle: this._subtitleIndex })
       }
       // The first request does not say which track the user wants: when it differs from the file's default, ask again.
@@ -488,7 +493,8 @@ export default class PlayerView extends Lightning.Component {
     const nextWithoutKeys = this._keyWasPressed ? 0 : (this._episodesWithoutKeys + 1)
     // Not _close(): going back first would remove this view and fireAncestors would find nobody.
     this._stopPlayback()
-    this.fireAncestors('$playItem', ep.id, 0, { episodesWithoutKeys: nextWithoutKeys, replace: true })
+    const subtitle = subtitleChoice((this._source && this._source.streams) || [], this._subtitleIndex)
+    this.fireAncestors('$playItem', ep.id, 0, { episodesWithoutKeys: nextWithoutKeys, replace: true, subtitleChoice: subtitle })
   }
 
   $stillWatchingContinue() {

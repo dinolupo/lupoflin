@@ -262,3 +262,24 @@ export function playerErrorMessage(error) {
 
 
 
+
+// The subtitle choice made in one episode, kept for the next one (track indexes differ between files).
+// null index = subtitles off.
+export function subtitleChoice(streams = [], subtitleIndex) {
+  if (subtitleIndex === null || subtitleIndex === undefined) return { off: true }
+  const s = streams.find(t => t.index === subtitleIndex)
+  if (!s) return null
+  return { language: s.language || '', forced: !!s.isForced, displayTitle: s.displayTitle || '' }
+}
+
+// Index of the subtitle in the new streams that matches a previous choice: null = off, undefined = no match
+// (keep the default choice). Same language and forced flag; among several, the one with the same title.
+export function carrySubtitle(choice, streams = []) {
+  if (!choice) return undefined
+  if (choice.off) return null
+  if (!choice.language) return undefined
+  const same = streams.filter(s => isTextSubtitle(s) && matchLang(s.language, choice.language) && !!s.isForced === choice.forced)
+  if (!same.length) return undefined
+  const byTitle = same.find(s => s.displayTitle === choice.displayTitle)
+  return (byTitle || same[0]).index
+}

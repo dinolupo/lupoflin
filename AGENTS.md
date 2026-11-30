@@ -35,7 +35,7 @@ only through the Python snippets in `docs/ref/jellyfin-api.md`. Every `grep` end
 | Custom UI scenario | `npx lng build > .tmp/build.log 2>&1; node scripts/ui-check.mjs --brief profile:dev wait:home ...` | `"ok":true` |
 | Everything | `npm run check > .tmp/check.log 2>&1; echo $?; tail -1 .tmp/check.log` | `0` |
 | Regression (all finished steps) | `npm run check:regress 2>&1 \| tail -15` | last line `N/N scenarios ok` |
-| L3 on the TV | `npm run package -- --private --perf && npm run tv install .tmp/ipk/*.ipk && npm run tv -- --private launch`, then `node scripts/ui-check.mjs --brief --tv wait:any ...` | `"ok":true` |
+| L3 on the TV | `npm run package -- --private && npm run tv install .tmp/ipk/*.ipk && npm run tv -- --private launch`, then `node scripts/ui-check.mjs --brief --tv wait:any ...` | `"ok":true` |
 
 TV commands only when the task authorizes them and the TV is on (`npm run tv info` answers).
 

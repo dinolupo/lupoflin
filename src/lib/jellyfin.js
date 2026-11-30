@@ -2,7 +2,7 @@
 // Every endpoint here is checked against ref/jellyfin-openapi.json (server 12.3.0): see docs/ref/jellyfin-api.md.
 // Tested by test/jellyfin.test.mjs (L0) and scripts/api-smoke.mjs (L1).
 
-export const CLIENT = { name: 'LupoFlin', version: '0.1.2' }
+export const CLIENT = { name: 'LupoFlin', version: '0.1.3' }
 
 export class JellyfinError extends Error {
   constructor(message, status) {
@@ -46,6 +46,9 @@ const TYPES_BY_COLLECTION = {
   musicvideos: ['MusicVideo'],
   homevideos: ['Video'],
 }
+
+// Fields for the info panel under a row of films (similar titles, films of a collection).
+const FILM_FIELDS = 'PrimaryImageAspectRatio,Overview,Genres,People'
 
 export const urls = {
   publicInfo: base => `${base}/System/Info/Public`,
@@ -131,7 +134,7 @@ export const urls = {
     `${base}/Items/${itemId}/Similar${query({
       userId,
       limit,
-      fields: 'PrimaryImageAspectRatio',
+      fields: FILM_FIELDS,
     })}`,
   // Films of a collection (BoxSet), in release order.
   collectionItems: (base, userId, collectionId) =>
@@ -140,7 +143,7 @@ export const urls = {
       parentId: collectionId,
       sortBy: 'ProductionYear,SortName',
       sortOrder: 'Ascending',
-      fields: 'PrimaryImageAspectRatio',
+      fields: FILM_FIELDS,
     })}`,
   subtitles: (base, itemId, mediaSourceId, index, format = 'vtt') =>
     `${base}/Videos/${itemId}/${mediaSourceId}/Subtitles/${index}/Stream.${format}`,
@@ -267,6 +270,18 @@ export function formatCardLabel(item) {
     return `${item.seriesName} · S${item.seasonNumber}:E${item.episodeNumber}`
   }
   return (item && item.name) || ''
+}
+
+// A film in a row with its info panel data: mapItem plus runtime, ratings, genres and the first actors.
+export function mapFilm(raw) {
+  return {
+    ...mapItem(raw),
+    minutes: typeof raw.RunTimeTicks === 'number' && raw.RunTimeTicks > 0 ? Math.round(raw.RunTimeTicks / 600000000) : null,
+    rating: raw.OfficialRating || null,
+    communityRating: typeof raw.CommunityRating === 'number' ? Math.round(raw.CommunityRating * 10) / 10 : null,
+    genres: raw.Genres || [],
+    cast: (raw.People || []).filter(p => p.Type === 'Actor').slice(0, 4).map(p => p.Name),
+  }
 }
 
 export function mapDetails(raw) {
@@ -548,9 +563,9 @@ export function createClient({ server, deviceId, token = null, fetchFn = globalT
     favorites: async (userId, limit = 50) =>
       ((await request(urls.favorites(base, userId, limit))).Items || []).map(mapItem),
     similar: async (itemId, userId, limit = 12) =>
-      ((await request(urls.similar(base, itemId, userId, limit))).Items || []).map(mapItem),
+      ((await request(urls.similar(base, itemId, userId, limit))).Items || []).map(mapFilm),
     collectionItems: async (userId, collectionId) =>
-      ((await request(urls.collectionItems(base, userId, collectionId))).Items || []).map(mapItem),
+      ((await request(urls.collectionItems(base, userId, collectionId))).Items || []).map(mapFilm),
     subtitles: async (itemId, mediaSourceId, index, format = 'vtt') => {
       const url = urls.subtitles(base, itemId, mediaSourceId, index, format)
       const res = await fetchFn(url, {
